@@ -1,72 +1,72 @@
 # anotherTimer
 
-Minuteur, chronomètre et sessions de concentration pour Windows, en Rust avec
-[egui](https://github.com/emilk/egui). Une session « Focus » coupe les
-notifications de Windows et les rétablit à la pause, à la fin ou à la fermeture.
+A timer, stopwatch and focus app for Windows, written in Rust with
+[egui](https://github.com/emilk/egui). A Focus session mutes Windows
+notifications, then restores them when you pause, finish or quit.
 
-![L'onglet Focus pendant une session](docs/focus.png)
+![The Focus tab during a session](docs/focus.png)
 
-- **Pauses automatiques** : focus et pauses s'enchaînent, avec une pause longue
-  toutes les 4 sessions. Désactivable dans les réglages.
-- **Zone de notification** : la croix masque la fenêtre et l'application continue.
-  Clic gauche sur l'icône pour la rouvrir, clic droit puis « Quit » pour quitter.
-  Relancer l'application rouvre aussi la fenêtre. Désactivable dans les réglages.
-- Les dernières durées choisies sont mémorisées.
+- **Automatic breaks**: focus sessions and breaks follow one another, with a long
+  break every 4 sessions. Can be turned off in the settings.
+- **Notification area**: the close button hides the window and the app keeps running.
+  Left-click the icon to bring the window back, or right-click and choose "Quit" to
+  exit. Launching the app again also brings the window back. Can be turned off in the
+  settings.
+- The last durations you chose are remembered.
 
 ## Installation
 
-1. Télécharger le fichier `.zip` de la
-   [dernière version](https://github.com/yvon242/anotherTimer/releases/latest).
-2. L'extraire, puis lancer `another-timer.exe`. Il n'y a rien d'autre à installer.
+1. Download the `.zip` file of the
+   [latest release](https://github.com/yvon242/anotherTimer/releases/latest).
+2. Extract it and run `another-timer.exe`. There is nothing else to install.
 
-L'exécutable n'est pas signé : au premier lancement, Windows peut afficher un
-avertissement. Cliquer alors sur « Informations complémentaires », puis
-« Exécuter quand même ».
+The executable is not signed, so Windows may show a warning the first time you run
+it. Click "More info", then "Run anyway".
 
-Testé sous Windows 11, 64 bits.
+Tested on 64-bit Windows 11.
 
-## Compiler soi-même
+## Building from source
 
-Il faut [Rust](https://rustup.rs) et les outils de compilation C++ de Visual Studio.
+You need [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
 
-| Commande | Effet |
+| Command | Effect |
 | --- | --- |
-| `cargo run` | compile et lance l'application |
-| `cargo test` | lance les tests |
-| `cargo test -- --ignored` | teste le vrai basculement des notifications (modifie le réglage quelques secondes) |
-| `cargo clippy --all-targets` | analyse le code |
-| `cargo build --release` | produit `target/release/another-timer.exe` |
+| `cargo run` | builds and starts the app |
+| `cargo test` | runs the tests |
+| `cargo test -- --ignored` | tests the real notification switch (changes the setting for a few seconds) |
+| `cargo clippy --all-targets` | checks the code |
+| `cargo build --release` | creates `target/release/another-timer.exe` |
 
-## Organisation
+## Project structure
 
-| Fichier | Rôle |
+| File | Role |
 | --- | --- |
-| `src/main.rs` | point d'entrée : création de la fenêtre |
-| `src/app.rs` | état de l'application et écrans |
-| `src/timer.rs` | logique du temps, sans interface ni appel système |
-| `src/pomodoro.rs` | enchaînement des sessions et des pauses, même principe |
-| `src/dnd/mod.rs` | règles « ne pas déranger » |
-| `src/dnd/windows.rs` | appels à Windows pour couper les notifications |
-| `src/widgets.rs`, `src/theme.rs` | boutons dessinés à la main, couleurs, polices |
-| `src/tray.rs` | icône de la zone de notification |
-| `src/instance.rs` | une seule instance à la fois |
-| `src/icon.rs`, `build.rs` | dessin de l'icône, et son intégration au `.exe` |
-| `src/settings.rs`, `src/sound.rs` | préférences, son de fin |
+| `src/main.rs` | entry point: creates the window |
+| `src/app.rs` | application state and screens |
+| `src/timer.rs` | timing logic, with no UI or system calls |
+| `src/pomodoro.rs` | sequence of sessions and breaks, on the same principle |
+| `src/dnd/mod.rs` | "do not disturb" rules |
+| `src/dnd/windows.rs` | Windows calls that mute notifications |
+| `src/widgets.rs`, `src/theme.rs` | custom-drawn buttons, colours, fonts |
+| `src/tray.rs` | icon in the notification area |
+| `src/instance.rs` | allows a single running instance |
+| `src/icon.rs`, `build.rs` | draws the icon and embeds it in the `.exe` |
+| `src/settings.rs`, `src/sound.rs` | preferences, end sound |
 
-Les préférences sont dans `%APPDATA%\another-timer\settings.json`. La durée des
-pauses (`short_break_minutes`, `long_break_minutes`) se change dans ce fichier,
-application fermée. La variable `ANOTHER_TIMER_DIR` permet d'utiliser un autre dossier,
-pour un essai par exemple.
+Preferences are stored in `%APPDATA%\another-timer\settings.json`. To change the
+length of the breaks, close the app and edit `short_break_minutes` and
+`long_break_minutes` in that file. Set the `ANOTHER_TIMER_DIR` environment variable to
+use another folder, for a test run for example.
 
-## Limites connues
+## Known limitations
 
-- Microsoft ne fournit pas d'API publique pour « Ne pas déranger ». L'application
-  passe par une interface non documentée, qu'une mise à jour de Windows peut
-  casser ; l'onglet Focus affiche alors une erreur.
-- Si l'application est tuée pendant une session, les notifications restent
-  coupées jusqu'à son prochain lancement, qui les rétablit.
+- Microsoft provides no public API for "Do not disturb". The app relies on an
+  undocumented interface that a Windows update may break; the Focus tab then shows
+  an error.
+- If the app is killed during a session, notifications stay muted until it is next
+  launched, which restores them.
 
-## Licence
+## License
 
-[MIT](LICENSE). Les licences des bibliothèques utilisées accompagnent
-l'exécutable dans le `.zip`.
+[MIT](LICENSE). The licenses of the libraries used are included with the executable
+in the `.zip`.
