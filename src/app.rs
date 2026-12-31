@@ -16,8 +16,8 @@ use crate::{
     widgets::{Icon, Look, icon_button, pill, switch},
 };
 use eframe::egui::{
-    self, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui, UserAttentionType,
-    ViewportCommand, WindowLevel, pos2, vec2,
+    self, Align2, Color32, Id, Rect, ScrollArea, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    UserAttentionType, ViewportCommand, WindowLevel, pos2, vec2,
 };
 use std::{
     path::PathBuf,
@@ -290,7 +290,7 @@ impl TimerApp {
         }
     }
 
-    fn stopwatch_screen(&mut self, ui: &Ui, now: Instant) {
+    fn stopwatch_screen(&mut self, ui: &mut Ui, now: Instant) {
         let t = self.texts();
         let elapsed = self.stopwatch.elapsed(now);
         big_display(
@@ -302,11 +302,28 @@ impl TimerApp {
         );
         let running = self.stopwatch.is_running();
         let started = !elapsed.is_zero();
-        match action_buttons(ui, t, running, started, started) {
-            Some(Action::Reset) => self.stopwatch.reset(),
-            Some(Action::Toggle) if running => self.stopwatch.pause(now),
-            Some(Action::Toggle) => self.stopwatch.start(now),
-            None => {}
+        lap_list(ui, t, &self.stopwatch);
+
+        // One button more than on the other tabs: the row is wider.
+        let button = |x, width| Rect::from_min_size(pos2(x, 315.0), vec2(width, 43.0));
+        let (reset, lap, main) = (
+            button(47.0, 107.0),
+            button(167.0, 107.0),
+            button(287.0, 161.0),
+        );
+        if pill(ui, reset, t.reset, Look::Secondary, started).clicked() {
+            self.stopwatch.reset();
+        }
+        if pill(ui, lap, t.lap, Look::Secondary, running).clicked() {
+            self.stopwatch.lap(now);
+        }
+        let main_text = main_button_text(t, running, started);
+        if pill(ui, main, main_text, Look::Primary, true).clicked() {
+            if running {
+                self.stopwatch.pause(now);
+            } else {
+                self.stopwatch.start(now);
+            }
         }
     }
 
@@ -390,6 +407,62 @@ fn big_display(ui: &Ui, label: &str, label_color: Color32, time: &str, time_colo
     );
 }
 
+fn main_button_text(t: &Texts, running: bool, started: bool) -> &'static str {
+    match (running, started) {
+        (true, _) => t.pause,
+        (false, true) => t.resume,
+        (false, false) => t.start,
+    }
+}
+
+/// The finished laps, latest first. Scrolls when there are many.
+fn lap_list(ui: &mut Ui, t: &Texts, stopwatch: &Stopwatch) {
+    const ROW_HEIGHT: f32 = 20.0;
+    let count = stopwatch.lap_count();
+    if count == 0 {
+        return;
+    }
+    let row = |ui: &Ui, y: f32, cells: [(&str, Color32); 3], size: f32| {
+        let columns = [
+            (COLUMN_X, Align2::LEFT_CENTER),
+            (COLUMN_X + 175.0, Align2::RIGHT_CENTER),
+            (COLUMN_X + COLUMN_WIDTH, Align2::RIGHT_CENTER),
+        ];
+        for ((x, align), (text, color)) in columns.into_iter().zip(cells) {
+            ui.painter()
+                .text(pos2(x, y), align, text, theme::body(size), color);
+        }
+    };
+    let titles = [t.lap, t.lap_time, t.lap_total].map(|text| (text, theme::TEXT_DIM));
+    row(ui, 194.0, titles, 11.5);
+
+    // Wider than the columns, to leave room for the scroll bar.
+    let area = Rect::from_min_size(
+        pos2(COLUMN_X, 204.0),
+        vec2(COLUMN_WIDTH + 16.0, 5.0 * ROW_HEIGHT),
+    );
+    ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ScrollArea::vertical().auto_shrink(false).show_rows(
+            ui,
+            ROW_HEIGHT,
+            count,
+            |ui, visible| {
+                for lap in stopwatch.laps().skip(visible.start).take(visible.len()) {
+                    let size = vec2(COLUMN_WIDTH, ROW_HEIGHT);
+                    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+                    let cells = [
+                        (&*format!("{} {}", t.lap, lap.number), theme::TEXT_DIM),
+                        (&*format_stopwatch(lap.duration), theme::TEXT),
+                        (&*format_stopwatch(lap.total), theme::TEXT_DIM),
+                    ];
+                    row(ui, rect.center().y, cells, 13.5);
+                }
+            },
+        );
+    });
+}
+
 fn action_buttons(
     ui: &Ui,
     t: &Texts,
@@ -397,11 +470,7 @@ fn action_buttons(
     started: bool,
     can_reset: bool,
 ) -> Option<Action> {
-    let main_text = match (running, started) {
-        (true, _) => t.pause,
-        (false, true) => t.resume,
-        (false, false) => t.start,
-    };
+    let main_text = main_button_text(t, running, started);
     let reset = Rect::from_min_size(pos2(COLUMN_X, 315.0), vec2(107.0, 43.0));
     let main = Rect::from_min_size(pos2(COLUMN_X + 120.0, 315.0), vec2(161.0, 43.0));
     if pill(ui, reset, t.reset, Look::Secondary, can_reset).clicked() {

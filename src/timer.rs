@@ -15,6 +15,17 @@ pub struct Stopwatch {
     accumulated: Duration,
     /// `Some` while running.
     started_at: Option<Instant>,
+    /// Total elapsed time at the end of each lap.
+    laps: Vec<Duration>,
+}
+
+/// A finished lap, numbered from 1.
+#[derive(Debug, PartialEq)]
+pub struct Lap {
+    pub number: usize,
+    pub duration: Duration,
+    /// Time elapsed since the stopwatch was started.
+    pub total: Duration,
 }
 
 impl Stopwatch {
@@ -38,6 +49,30 @@ impl Stopwatch {
         self.started_at = None;
     }
 
+    /// Ends the current lap. Does nothing unless running.
+    pub fn lap(&mut self, now: Instant) {
+        if self.is_running() {
+            self.laps.push(self.elapsed(now));
+        }
+    }
+
+    pub fn lap_count(&self) -> usize {
+        self.laps.len()
+    }
+
+    /// The finished laps, latest first.
+    pub fn laps(&self) -> impl Iterator<Item = Lap> {
+        self.laps.iter().enumerate().rev().map(|(i, &total)| {
+            let start = i.checked_sub(1).map_or(Duration::ZERO, |i| self.laps[i]);
+            Lap {
+                number: i + 1,
+                duration: total - start,
+                total,
+            }
+        })
+    }
+
+    /// Also forgets the laps.
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -219,6 +254,33 @@ mod tests {
         assert_eq!(s.elapsed(t0 + 9 * MIN), 2 * MIN);
         s.reset();
         assert_eq!(s.elapsed(t0 + 9 * MIN), Duration::ZERO);
+    }
+
+    #[test]
+    fn laps_are_numbered_and_exclude_pauses() {
+        let t0 = Instant::now();
+        let mut s = Stopwatch::default();
+        s.lap(t0); // not started: ignored
+        s.start(t0);
+        s.lap(t0 + MIN);
+        s.pause(t0 + 2 * MIN);
+        s.lap(t0 + 3 * MIN); // paused: ignored
+        s.start(t0 + 10 * MIN);
+        s.lap(t0 + 12 * MIN);
+        let lap = |number, duration, total| Lap {
+            number,
+            duration,
+            total,
+        };
+        assert_eq!(
+            s.laps().collect::<Vec<_>>(),
+            [lap(2, 3 * MIN, 4 * MIN), lap(1, MIN, MIN)]
+        );
+        s.reset();
+        assert_eq!(s.lap_count(), 0);
+        s.start(t0 + 20 * MIN);
+        s.lap(t0 + 21 * MIN);
+        assert_eq!(s.laps().collect::<Vec<_>>(), [lap(1, MIN, MIN)]);
     }
 
     #[test]

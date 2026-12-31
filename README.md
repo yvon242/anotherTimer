@@ -12,6 +12,8 @@ notifications, then restores them when you pause, finish or quit.
   Left-click the icon to bring the window back, or right-click and choose "Quit" to
   exit. Launching the app again also brings the window back. Can be turned off in the
   settings.
+- **Laps**: the stopwatch keeps a numbered list of laps, with the time of each one and
+  the total.
 - **Languages**: English, French, German, Spanish and Italian. The app follows the
   language of Windows until you choose another one in the settings.
 - The last durations you chose are remembered.
