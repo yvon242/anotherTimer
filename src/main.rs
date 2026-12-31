@@ -5,6 +5,7 @@ mod app;
 mod dnd;
 mod icon;
 mod instance;
+mod lang;
 mod pomodoro;
 mod settings;
 mod sound;
@@ -38,6 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let instance = &instance;
 
     let settings = settings::Settings::load(&dir.join("settings.json"));
+    let language = settings.language.unwrap_or_else(lang::Language::of_system);
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(APP_NAME)
         .with_inner_size(app::WINDOW_SIZE)
@@ -64,11 +66,13 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let _ = sender.send(command);
                 ctx.request_repaint(); // wakes the app up, even when hidden
             };
-            let tray = tray::Tray::new(send.clone())
+            let tray = tray::Tray::new(language.texts(), send.clone())
                 .inspect_err(|e| eprintln!("no icon in the notification area: {e}"))
                 .ok();
             instance.on_show_request(move || send(tray::Command::Show));
-            Ok(Box::new(app::TimerApp::new(settings, dir, tray, commands)))
+            Ok(Box::new(app::TimerApp::new(
+                settings, language, dir, tray, commands,
+            )))
         }),
     )?;
     Ok(())

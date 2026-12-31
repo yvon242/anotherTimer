@@ -4,12 +4,30 @@
 //! The split lets the tests check the rules against a fake system.
 
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf};
+use std::{fmt::Display, fs, path::PathBuf};
 
 mod windows;
 pub use windows::SystemBackend;
 
-pub type Result<T> = std::result::Result<T, String>;
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Worded for the user in [`crate::lang`].
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    /// The change was accepted but had no effect.
+    Ignored,
+    /// The change was undone each time.
+    Reverted,
+    NoProfile,
+    /// Message from the system, already in its language.
+    System(String),
+}
+
+impl Error {
+    fn system(error: impl Display) -> Self {
+        Self::System(error.to_string())
+    }
+}
 
 pub trait Backend {
     /// Identifier of the notification mode currently active.
@@ -44,7 +62,7 @@ impl<B: Backend> DoNotDisturb<B> {
             saved,
         };
         if let Err(e) = dnd.release() {
-            eprintln!("could not restore notifications: {e}");
+            eprintln!("could not restore notifications: {e:?}");
         }
         dnd
     }
@@ -59,8 +77,8 @@ impl<B: Backend> DoNotDisturb<B> {
         };
 
         // Written *before* the change: there is no moment where a crash loses it.
-        let json = serde_json::to_vec(&saved).map_err(|e| e.to_string())?;
-        fs::write(&self.recovery_file, json).map_err(|e| e.to_string())?;
+        let json = serde_json::to_vec(&saved).map_err(Error::system)?;
+        fs::write(&self.recovery_file, json).map_err(Error::system)?;
         self.saved = Some(saved);
 
         let applied = self
@@ -71,9 +89,7 @@ impl<B: Backend> DoNotDisturb<B> {
             Ok(mode) if mode == silent => Ok(()),
             other => {
                 let _ = self.release();
-                Err(other
-                    .err()
-                    .unwrap_or_else(|| "the system ignored the request".into()))
+                Err(other.err().unwrap_or(Error::Ignored))
             }
         }
     }

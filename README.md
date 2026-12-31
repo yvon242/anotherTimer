@@ -12,6 +12,8 @@ notifications, then restores them when you pause, finish or quit.
   Left-click the icon to bring the window back, or right-click and choose "Quit" to
   exit. Launching the app again also brings the window back. Can be turned off in the
   settings.
+- **Languages**: English, French, German, Spanish and Italian. The app follows the
+  language of Windows until you choose another one in the settings.
 - The last durations you chose are remembered.
 
 ## Installation
@@ -48,6 +50,7 @@ You need [Rust](https://rustup.rs) and the Visual Studio C++ build tools.
 | `src/dnd/mod.rs` | "do not disturb" rules |
 | `src/dnd/windows.rs` | Windows calls that mute notifications |
 | `src/widgets.rs`, `src/theme.rs` | custom-drawn buttons, colours, fonts |
+| `src/lang.rs` | every text shown to the user, in each language |
 | `src/tray.rs` | icon in the notification area |
 | `src/instance.rs` | allows a single running instance |
 | `src/icon.rs`, `build.rs` | draws the icon and embeds it in the `.exe` |

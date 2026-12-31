@@ -6,7 +6,7 @@
 //! It is undocumented, so a Windows update may break it; every failure is
 //! therefore reported as an error instead of being assumed away.
 
-use super::{Backend, Result};
+use super::{Backend, Error, Result};
 use std::{
     thread,
     time::{Duration, Instant},
@@ -48,7 +48,7 @@ impl SystemBackend {
     fn settings(&self) -> Result<IQuietHoursSettings> {
         // SAFETY: the CLSID and the requested interface belong together.
         unsafe { CoCreateInstance(&QUIET_HOURS_SETTINGS, None, CLSCTX_LOCAL_SERVER) }
-            .map_err(|e| e.to_string())
+            .map_err(Error::system)
     }
 
     fn write(&self, mode: &str) -> Result<()> {
@@ -59,7 +59,7 @@ impl SystemBackend {
                 .put_user_selected_profile(PCWSTR(mode.as_ptr()))
         }
         .ok()
-        .map_err(|e| e.to_string())
+        .map_err(Error::system)
     }
 
     /// Whether `mode` stays active during the whole `MUST_HOLD` period.
@@ -84,11 +84,11 @@ impl Backend for SystemBackend {
             settings
                 .get_user_selected_profile(&mut id)
                 .ok()
-                .map_err(|e| e.to_string())?;
+                .map_err(Error::system)?;
             if id.is_null() {
-                return Err("Windows returned no notification profile".into());
+                return Err(Error::NoProfile);
             }
-            let text = id.to_string().map_err(|e| e.to_string());
+            let text = id.to_string().map_err(Error::system);
             CoTaskMemFree(Some(id.0 as *const _));
             text
         }
@@ -103,7 +103,7 @@ impl Backend for SystemBackend {
             }
             eprintln!("Windows reverted the notification mode (attempt {attempt})");
         }
-        Err("Windows keeps reverting the notification mode".into())
+        Err(Error::Reverted)
     }
 
     /// Stricter than "priority only": nothing but alarms gets through.

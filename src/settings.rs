@@ -1,6 +1,6 @@
 //! User preferences, stored as JSON in the user's configuration folder.
 
-use crate::timer::MAX_MINUTES;
+use crate::{lang::Language, timer::MAX_MINUTES};
 use serde::{Deserialize, Serialize};
 use std::{fs, io, path::Path};
 
@@ -14,6 +14,8 @@ pub struct Settings {
     pub auto_breaks: bool,
     /// Closing the window keeps the app in the notification area.
     pub close_to_tray: bool,
+    /// `None` until the user picks one: follow Windows.
+    pub language: Option<Language>,
     /// Last durations chosen, in minutes.
     pub timer_minutes: u64,
     pub focus_minutes: u64,
@@ -30,6 +32,7 @@ impl Default for Settings {
             always_on_top: false,
             auto_breaks: true,
             close_to_tray: true,
+            language: None,
             timer_minutes: 25,
             focus_minutes: 25,
             short_break_minutes: 5,
