@@ -5,7 +5,8 @@
 
 use std::time::{Duration, Instant};
 
-const MAX_TOTAL: Duration = Duration::from_secs(10 * 3600);
+pub const MAX_MINUTES: u64 = 600;
+const MAX_TOTAL: Duration = Duration::from_secs(MAX_MINUTES * 60);
 
 /// Counts up. Used directly by the "Stopwatch" tab.
 #[derive(Default)]

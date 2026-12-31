@@ -6,9 +6,11 @@
 
 use crate::{
     dnd::{DoNotDisturb, SystemBackend},
+    pomodoro::{Breaks, Phase, Pomodoro, SESSIONS_PER_CYCLE},
     settings::Settings,
     sound, theme,
     timer::{Countdown, Stopwatch, format_countdown, format_stopwatch},
+    tray::{Command, Tray},
     widgets::{Icon, Look, icon_button, pill, switch},
 };
 use eframe::egui::{
@@ -17,6 +19,7 @@ use eframe::egui::{
 };
 use std::{
     path::PathBuf,
+    sync::mpsc::Receiver,
     time::{Duration, Instant},
 };
 
@@ -41,28 +44,40 @@ pub struct TimerApp {
     show_settings: bool,
     timer: Countdown,
     stopwatch: Stopwatch,
-    focus: Countdown,
+    focus: Pomodoro,
     dnd: DoNotDisturb<SystemBackend>,
     /// What we last asked of `dnd`, so as to act only when it changes.
     muted: bool,
     mute_error: Option<String>,
     settings: Settings,
     settings_file: PathBuf,
+    tray: Option<Tray>,
+    commands: Receiver<Command>,
+    /// Set by "Quit": this time, closing the window must end the app.
+    quitting: bool,
 }
 
 impl TimerApp {
-    pub fn new(settings: Settings, dir: PathBuf) -> Self {
+    pub fn new(
+        settings: Settings,
+        dir: PathBuf,
+        tray: Option<Tray>,
+        commands: Receiver<Command>,
+    ) -> Self {
         Self {
             tab: Tab::Timer,
             show_settings: false,
-            timer: Countdown::from_minutes(25),
+            timer: Countdown::from_minutes(settings.timer_minutes),
             stopwatch: Stopwatch::default(),
-            focus: Countdown::from_minutes(25),
+            focus: Pomodoro::new(settings.focus_minutes),
             dnd: DoNotDisturb::new(SystemBackend::new(), dir.join("dnd-recovery.json")),
             muted: false,
             mute_error: None,
             settings,
             settings_file: dir.join("settings.json"),
+            tray,
+            commands,
+            quitting: false,
         }
     }
 
@@ -74,7 +89,7 @@ impl TimerApp {
 
     /// Single rule: notifications are muted if, and only if, focus is running.
     fn sync_notifications(&mut self) {
-        let wanted = self.settings.mute_during_focus && self.focus.is_running();
+        let wanted = self.settings.mute_during_focus && self.focus.is_focusing();
         if wanted != self.muted {
             self.muted = wanted;
             let result = if wanted {
@@ -84,6 +99,62 @@ impl TimerApp {
             };
             self.mute_error = result.err();
         }
+    }
+
+    /// Stores the durations when the user picks new ones.
+    fn remember_durations(&mut self, now: Instant) {
+        let mut chosen = self.settings.clone();
+        chosen.focus_minutes = self.focus.focus_minutes(now);
+        if self.timer.is_fresh(now) {
+            chosen.timer_minutes = self.timer.total().as_secs() / 60;
+        }
+        if chosen != self.settings {
+            self.settings = chosen;
+            self.save_settings();
+        }
+    }
+
+    /// Handles the tray menu, and closing the window (button, Alt+F4…).
+    fn handle_window_requests(&mut self, ctx: &egui::Context) {
+        while let Ok(command) = self.commands.try_recv() {
+            match command {
+                Command::Show => {
+                    ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(ViewportCommand::Focus);
+                }
+                Command::Quit => {
+                    self.quitting = true;
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
+            }
+        }
+        let stay = self.settings.close_to_tray && self.tray.is_some() && !self.quitting;
+        if stay && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        }
+    }
+
+    fn update_tooltip(&mut self, now: Instant) {
+        let Some(tray) = &mut self.tray else { return };
+        let mut text = String::from("Timer");
+        if self.focus.countdown.is_running() {
+            let name = match self.focus.phase() {
+                Phase::Focus => "Focus",
+                Phase::ShortBreak | Phase::LongBreak => "Break",
+            };
+            let time = format_countdown(self.focus.countdown.remaining(now));
+            text += &format!("\n{name}: {time}");
+        }
+        if self.timer.is_running() {
+            let time = format_countdown(self.timer.remaining(now));
+            text += &format!("\nCountdown: {time}");
+        }
+        if self.stopwatch.is_running() {
+            text += "\nStopwatch running";
+        }
+        tray.set_tooltip(text);
     }
 
     fn header(&mut self, ui: &Ui) {
@@ -137,6 +208,18 @@ impl TimerApp {
             "Mute all notifications during Focus",
             &mut s.mute_during_focus,
         );
+        changed |= switch(
+            ui,
+            row(2.0),
+            "Chain focus sessions and breaks",
+            &mut s.auto_breaks,
+        );
+        changed |= switch(
+            ui,
+            row(3.0),
+            "Keep running in the notification area when closed",
+            &mut s.close_to_tray,
+        );
         if changed {
             self.save_settings();
         }
@@ -189,13 +272,53 @@ impl TimerApp {
         }
     }
 
-    fn focus_label(&self) -> (&'static str, Color32) {
+    fn focus_label(&self) -> (String, Color32) {
+        let mut text = match self.focus.phase() {
+            Phase::Focus if self.settings.auto_breaks => {
+                format!("FOCUS {}/{SESSIONS_PER_CYCLE}", self.focus.session_number())
+            }
+            Phase::Focus => "FOCUS".into(),
+            Phase::ShortBreak => "SHORT BREAK".into(),
+            Phase::LongBreak => "LONG BREAK".into(),
+        };
         if self.mute_error.is_some() {
-            ("FOCUS · NOTIFICATION SETTING FAILED", theme::ACCENT)
-        } else if self.muted {
-            ("FOCUS · NOTIFICATIONS OFF", theme::TEXT_DIM)
-        } else {
-            ("FOCUS", theme::TEXT_DIM)
+            return (text + " · NOTIFICATION SETTING FAILED", theme::ACCENT);
+        }
+        if self.muted {
+            text += " · NOTIFICATIONS OFF";
+        }
+        (text, theme::TEXT_DIM)
+    }
+
+    fn timer_screen(&mut self, ui: &Ui, now: Instant) {
+        let label = ("COUNTDOWN", theme::TEXT_DIM);
+        let c = &mut self.timer;
+        let can_reset = !c.is_fresh(now);
+        match countdown_screen(ui, c, label, true, can_reset, now) {
+            Some(Action::Reset) => c.reset(),
+            Some(Action::Toggle) if c.is_running() => c.pause(now),
+            Some(Action::Toggle) => c.start(now),
+            None => {}
+        }
+    }
+
+    fn focus_screen(&mut self, ui: &Ui, now: Instant) {
+        let (label, color) = self.focus_label();
+        let focus = &mut self.focus;
+        // The presets are focus lengths: they make no sense during a break.
+        let presets = focus.phase() == Phase::Focus;
+        let can_reset = !focus.is_fresh(now);
+        let c = &mut focus.countdown;
+        match countdown_screen(ui, c, (&label, color), presets, can_reset, now) {
+            Some(Action::Reset) => focus.reset(),
+            Some(Action::Toggle) if c.is_running() => c.pause(now),
+            Some(Action::Toggle) => focus.start(now),
+            None => {}
+        }
+        if let Some(error) = &self.mute_error {
+            let area = Rect::from_center_size(pos2(CENTER_X, 107.0), vec2(280.0, 16.0));
+            ui.interact(area, Id::unique("mute error"), Sense::hover())
+                .on_hover_text(error);
         }
     }
 }
@@ -245,7 +368,14 @@ fn action_buttons(ui: &Ui, main_text: &str, can_reset: bool) -> Option<Action> {
 }
 
 /// Shared by the "Timer" and "Focus" tabs.
-fn countdown_screen(ui: &Ui, c: &mut Countdown, label: (&str, Color32), now: Instant) {
+fn countdown_screen(
+    ui: &Ui,
+    c: &mut Countdown,
+    label: (&str, Color32),
+    presets: bool,
+    can_reset: bool,
+    now: Instant,
+) -> Option<Action> {
     let (label, label_color) = if c.is_finished() {
         ("TIME'S UP", theme::ACCENT)
     } else {
@@ -276,37 +406,37 @@ fn countdown_screen(ui: &Ui, c: &mut Countdown, label: (&str, Color32), now: Ins
         }
     }
     for (i, minutes) in PRESETS.into_iter().enumerate() {
-        let selected = c.total() == Duration::from_secs(minutes * 60);
+        let selected = presets && c.total() == Duration::from_secs(minutes * 60);
         let look = if selected {
             Look::Selected
         } else {
             Look::Normal
         };
         // Locked while running: a stray click must not lose the session.
-        let enabled = !c.is_running();
+        let enabled = presets && !c.is_running();
         if pill(ui, cell(i, 267.5), &minutes.to_string(), look, enabled).clicked() {
             *c = Countdown::from_minutes(minutes);
         }
     }
 
-    let running = c.is_running();
-    let can_reset = !c.is_fresh(now);
-    let text = main_button_text(running, can_reset && !c.is_finished());
-    match action_buttons(ui, text, can_reset) {
-        Some(Action::Reset) => c.reset(),
-        Some(Action::Toggle) if running => c.pause(now),
-        Some(Action::Toggle) => c.start(now),
-        None => {}
-    }
+    let started = !c.is_fresh(now) && !c.is_finished();
+    action_buttons(ui, main_button_text(c.is_running(), started), can_reset)
 }
 
 impl eframe::App for TimerApp {
-    /// Also called while the window is minimised, unlike `ui`.
+    /// Also called while the window is minimised or hidden, unlike `ui`.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = Instant::now();
+        self.handle_window_requests(ctx);
+        let breaks = self.settings.auto_breaks.then_some(Breaks {
+            short: self.settings.short_break_minutes,
+            long: self.settings.long_break_minutes,
+        });
         let timer_done = self.timer.tick(now);
-        let focus_done = self.focus.tick(now);
+        let focus_done = self.focus.tick(now, breaks);
         self.sync_notifications();
+        self.remember_durations(now);
+        self.update_tooltip(now);
 
         if timer_done || focus_done {
             self.tab = if focus_done { Tab::Focus } else { Tab::Timer };
@@ -314,6 +444,7 @@ impl eframe::App for TimerApp {
             if self.settings.sound {
                 sound::play_done();
             }
+            ctx.send_viewport_cmd(ViewportCommand::Visible(true));
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(
                 UserAttentionType::Critical,
@@ -321,10 +452,13 @@ impl eframe::App for TimerApp {
         }
 
         // egui sleeps when nothing happens: ask to be woken up while counting.
-        let minimized = ctx.input(|i| i.viewport().minimized == Some(true));
-        if self.stopwatch.is_running() && self.tab == Tab::Stopwatch && !minimized {
+        let on_screen = ctx.input(|i| i.viewport().visible() != Some(false));
+        if self.stopwatch.is_running() && self.tab == Tab::Stopwatch && on_screen {
             ctx.request_repaint_after(Duration::from_millis(33));
-        } else if self.timer.is_running() || self.focus.is_running() {
+        } else if self.timer.is_running()
+            || self.focus.countdown.is_running()
+            || self.stopwatch.is_running()
+        {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
     }
@@ -348,19 +482,9 @@ impl eframe::App for TimerApp {
             self.tabs(ui);
             let now = Instant::now();
             match self.tab {
-                Tab::Timer => {
-                    countdown_screen(ui, &mut self.timer, ("COUNTDOWN", theme::TEXT_DIM), now);
-                }
+                Tab::Timer => self.timer_screen(ui, now),
                 Tab::Stopwatch => self.stopwatch_screen(ui, now),
-                Tab::Focus => {
-                    let label = self.focus_label();
-                    countdown_screen(ui, &mut self.focus, label, now);
-                    if let Some(error) = &self.mute_error {
-                        let area = Rect::from_center_size(pos2(CENTER_X, 107.0), vec2(280.0, 16.0));
-                        ui.interact(area, Id::unique("mute error"), Sense::hover())
-                            .on_hover_text(error);
-                    }
-                }
+                Tab::Focus => self.focus_screen(ui, now),
             }
         }
         // A click may have started or stopped the focus session.

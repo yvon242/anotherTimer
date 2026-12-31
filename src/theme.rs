@@ -1,5 +1,6 @@
 //! Colours, fonts and icon.
 
+use crate::icon;
 use eframe::egui::{
     Color32, Context, FontData, FontDefinitions, FontFamily, FontId, FontTweak, IconData,
     epaint::text::VariationCoords,
@@ -14,7 +15,7 @@ pub const TRACK: Color32 = Color32::from_rgb(0x3A, 0x31, 0x2B);
 pub const TEXT: Color32 = Color32::from_rgb(0xEF, 0xE9, 0xE4);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(0xA0, 0x97, 0x90);
 pub const TEXT_DISABLED: Color32 = Color32::from_rgb(0x5E, 0x57, 0x51);
-pub const ACCENT: Color32 = Color32::from_rgb(0xEC, 0x74, 0x40);
+pub const ACCENT: Color32 = Color32::from_rgb(icon::COLOR[0], icon::COLOR[1], icon::COLOR[2]);
 pub const ON_ACCENT: Color32 = Color32::from_rgb(0x2A, 0x16, 0x0C);
 
 const DISPLAY: &str = "display";
@@ -65,25 +66,10 @@ pub fn install_fonts(ctx: &Context) {
     ctx.set_fonts(fonts);
 }
 
-/// An orange ring with a clock hand, drawn pixel by pixel.
-pub fn icon() -> IconData {
+pub fn window_icon() -> IconData {
     const SIZE: u32 = 64;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let (dx, dy) = (x as f32 - 31.5, y as f32 - 31.5);
-            let ring = 4.5 - (dx.hypot(dy) - 25.0).abs();
-            let hand = if dy <= 0.0 {
-                (3.5 - dx.abs()).min(dy + 17.0)
-            } else {
-                0.0
-            };
-            let alpha = ring.max(hand).clamp(0.0, 1.0);
-            rgba.extend([ACCENT.r(), ACCENT.g(), ACCENT.b(), (alpha * 255.0) as u8]);
-        }
-    }
     IconData {
-        rgba,
+        rgba: icon::rgba(SIZE),
         width: SIZE,
         height: SIZE,
     }

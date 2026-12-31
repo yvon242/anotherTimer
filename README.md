@@ -4,6 +4,13 @@ Minuteur, chronomètre et sessions de concentration pour Windows, en Rust avec
 [egui](https://github.com/emilk/egui). Une session « Focus » coupe les
 notifications de Windows et les rétablit à la pause, à la fin ou à la fermeture.
 
+- **Pauses automatiques** : focus et pauses s'enchaînent, avec une pause longue
+  toutes les 4 sessions. Désactivable dans les réglages.
+- **Zone de notification** : la croix masque la fenêtre et l'application continue.
+  Clic gauche sur l'icône pour la rouvrir, clic droit puis « Quit » pour quitter.
+  Relancer l'application rouvre aussi la fenêtre. Désactivable dans les réglages.
+- Les dernières durées choisies sont mémorisées.
+
 ## Commandes
 
 | Commande | Effet |
@@ -18,15 +25,22 @@ notifications de Windows et les rétablit à la pause, à la fin ou à la fermet
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/main.rs` | point d'entrée : fenêtre, instance unique |
+| `src/main.rs` | point d'entrée : création de la fenêtre |
 | `src/app.rs` | état de l'application et écrans |
 | `src/timer.rs` | logique du temps, sans interface ni appel système |
+| `src/pomodoro.rs` | enchaînement des sessions et des pauses, même principe |
 | `src/dnd/mod.rs` | règles « ne pas déranger » |
 | `src/dnd/windows.rs` | appels à Windows pour couper les notifications |
 | `src/widgets.rs`, `src/theme.rs` | boutons dessinés à la main, couleurs, polices |
+| `src/tray.rs` | icône de la zone de notification |
+| `src/instance.rs` | une seule instance à la fois |
+| `src/icon.rs`, `build.rs` | dessin de l'icône, et son intégration au `.exe` |
 | `src/settings.rs`, `src/sound.rs` | préférences, son de fin |
 
-Les préférences sont dans `%APPDATA%\rust-timer`.
+Les préférences sont dans `%APPDATA%\rust-timer\settings.json`. La durée des
+pauses (`short_break_minutes`, `long_break_minutes`) se change dans ce fichier,
+application fermée. La variable `RUST_TIMER_DIR` permet d'utiliser un autre dossier,
+pour un essai par exemple.
 
 ## Limites connues
 
