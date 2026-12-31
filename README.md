@@ -4,6 +4,8 @@ Minuteur, chronomètre et sessions de concentration pour Windows, en Rust avec
 [egui](https://github.com/emilk/egui). Une session « Focus » coupe les
 notifications de Windows et les rétablit à la pause, à la fin ou à la fermeture.
 
+![L'onglet Focus pendant une session](docs/focus.png)
+
 - **Pauses automatiques** : focus et pauses s'enchaînent, avec une pause longue
   toutes les 4 sessions. Désactivable dans les réglages.
 - **Zone de notification** : la croix masque la fenêtre et l'application continue.
@@ -11,7 +13,21 @@ notifications de Windows et les rétablit à la pause, à la fin ou à la fermet
   Relancer l'application rouvre aussi la fenêtre. Désactivable dans les réglages.
 - Les dernières durées choisies sont mémorisées.
 
-## Commandes
+## Installation
+
+1. Télécharger le fichier `.zip` de la
+   [dernière version](https://github.com/yvon242/anotherTimer/releases/latest).
+2. L'extraire, puis lancer `another-timer.exe`. Il n'y a rien d'autre à installer.
+
+L'exécutable n'est pas signé : au premier lancement, Windows peut afficher un
+avertissement. Cliquer alors sur « Informations complémentaires », puis
+« Exécuter quand même ».
+
+Testé sous Windows 11, 64 bits.
+
+## Compiler soi-même
+
+Il faut [Rust](https://rustup.rs) et les outils de compilation C++ de Visual Studio.
 
 | Commande | Effet |
 | --- | --- |
@@ -49,3 +65,8 @@ pour un essai par exemple.
   casser ; l'onglet Focus affiche alors une erreur.
 - Si l'application est tuée pendant une session, les notifications restent
   coupées jusqu'à son prochain lancement, qui les rétablit.
+
+## Licence
+
+[MIT](LICENSE). Les licences des bibliothèques utilisées accompagnent
+l'exécutable dans le `.zip`.

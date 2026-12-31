@@ -2,6 +2,9 @@
 name = "another-timer"
 version = "0.1.0"
 edition = "2024"
+description = "Timer, stopwatch and focus sessions for Windows"
+license = "MIT"
+repository = "https://github.com/yvon242/anotherTimer"
 
 [dependencies]
 dirs = "7.0.0"
