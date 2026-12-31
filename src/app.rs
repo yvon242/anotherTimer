@@ -194,7 +194,7 @@ impl TimerApp {
         if icon_button(
             ui,
             pos2(401.0, 28.0),
-            Icon::Gear,
+            Icon::Sliders,
             t.settings,
             self.show_settings,
         )

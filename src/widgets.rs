@@ -5,7 +5,6 @@ use eframe::egui::{
     Align2, Color32, CursorIcon, Id, Pos2, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui,
     Vec2, WidgetInfo, pos2, vec2,
 };
-use std::f32::consts::TAU;
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Look {
@@ -116,7 +115,7 @@ pub fn switch(ui: &Ui, rect: Rect, label: &str, on: &mut bool) -> bool {
 }
 
 pub enum Icon {
-    Gear,
+    Sliders,
     Pin,
     Close,
 }
@@ -137,12 +136,12 @@ pub fn icon_button(ui: &Ui, center: Pos2, icon: Icon, name: &str, active: bool) 
         p.line_segment([center + a, center + b], stroke);
     };
     match icon {
-        Icon::Gear => {
-            p.circle_stroke(center, 5.6, stroke);
-            p.circle_stroke(center, 2.0, stroke);
-            for i in 0..8 {
-                let direction = Vec2::angled(TAU * i as f32 / 8.0);
-                line(direction * 5.6, direction * 8.4);
+        Icon::Sliders => {
+            const RADIUS: f32 = 2.6;
+            for (y, knob) in [(-4.5, 3.0), (4.5, -3.0)] {
+                line(vec2(-8.0, y), vec2(knob - RADIUS, y));
+                p.circle_stroke(center + vec2(knob, y), RADIUS, stroke);
+                line(vec2(knob + RADIUS, y), vec2(8.0, y));
             }
         }
         Icon::Pin => {
