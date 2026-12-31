@@ -5,6 +5,7 @@
 //! the return value of the call that draws the button.
 
 use crate::{
+    APP_NAME,
     dnd::{DoNotDisturb, SystemBackend},
     pomodoro::{Breaks, Phase, Pomodoro, SESSIONS_PER_CYCLE},
     settings::Settings,
@@ -138,7 +139,7 @@ impl TimerApp {
 
     fn update_tooltip(&mut self, now: Instant) {
         let Some(tray) = &mut self.tray else { return };
-        let mut text = String::from("Timer");
+        let mut text = String::from(APP_NAME);
         if self.focus.countdown.is_running() {
             let name = match self.focus.phase() {
                 Phase::Focus => "Focus",
@@ -161,7 +162,7 @@ impl TimerApp {
         let title = if self.show_settings {
             "Settings"
         } else {
-            "Timer"
+            APP_NAME
         };
         ui.painter().text(
             pos2(16.0, 27.0),

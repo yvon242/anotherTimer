@@ -16,13 +16,16 @@ mod widgets;
 use eframe::egui;
 use std::{error::Error, fs, path::PathBuf, sync::mpsc};
 
+/// The name shown to the user.
+pub const APP_NAME: &str = "anotherTimer";
+
 fn main() -> Result<(), Box<dyn Error>> {
     // The variable lets a test run leave the user's settings alone.
-    let dir = match std::env::var_os("RUST_TIMER_DIR") {
+    let dir = match std::env::var_os("ANOTHER_TIMER_DIR") {
         Some(dir) => PathBuf::from(dir),
         None => dirs::config_dir()
             .ok_or("no configuration folder")?
-            .join("rust-timer"),
+            .join("another-timer"),
     };
     fs::create_dir_all(&dir)?;
 
@@ -36,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let settings = settings::Settings::load(&dir.join("settings.json"));
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Timer")
+        .with_title(APP_NAME)
         .with_inner_size(app::WINDOW_SIZE)
         .with_resizable(false)
         .with_decorations(false)
@@ -47,7 +50,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     eframe::run_native(
-        "rust-timer",
+        "another-timer",
         eframe::NativeOptions {
             viewport,
             ..Default::default()

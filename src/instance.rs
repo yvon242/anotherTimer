@@ -29,7 +29,7 @@ impl Instance {
     pub fn acquire(dir: &Path) -> Result<Option<Self>, Box<dyn Error>> {
         let mut hasher = DefaultHasher::new();
         dir.hash(&mut hasher);
-        let name = HSTRING::from(format!("Local\\rust-timer-show-{:x}", hasher.finish()));
+        let name = HSTRING::from(format!("Local\\another-timer-show-{:x}", hasher.finish()));
         // SAFETY: `name` outlives the call. The handle is never closed: it
         // lives as long as the process. If the event exists, this opens it.
         let show_request = unsafe { CreateEventW(None, false, false, &name)? };

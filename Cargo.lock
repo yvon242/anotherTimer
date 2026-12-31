@@ -165,6 +165,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "another-timer"
+version = "0.1.0"
+dependencies = [
+ "dirs",
+ "eframe",
+ "serde",
+ "serde_json",
+ "tray-icon",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+ "winresource",
+]
+
+[[package]]
 name = "arrayvec"
 version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2108,20 +2122,6 @@ checksum = "60dc65c0ff1a7ae1294b0c67b9f14baf70b644404010370171787bfac1038fc0"
 dependencies = [
  "libredox",
  "thiserror 2.0.28",
-]
-
-[[package]]
-name = "rust-timer"
-version = "0.1.0"
-dependencies = [
- "dirs",
- "eframe",
- "serde",
- "serde_json",
- "tray-icon",
- "windows 0.101.0",
- "windows-core 0.101.0",
- "winresource",
 ]
 
 [[package]]

@@ -1,4 +1,4 @@
-# rust-timer
+# anotherTimer
 
 Minuteur, chronomètre et sessions de concentration pour Windows, en Rust avec
 [egui](https://github.com/emilk/egui). Une session « Focus » coupe les
@@ -19,7 +19,7 @@ notifications de Windows et les rétablit à la pause, à la fin ou à la fermet
 | `cargo test` | lance les tests |
 | `cargo test -- --ignored` | teste le vrai basculement des notifications (modifie le réglage quelques secondes) |
 | `cargo clippy --all-targets` | analyse le code |
-| `cargo build --release` | produit `target/release/rust-timer.exe` |
+| `cargo build --release` | produit `target/release/another-timer.exe` |
 
 ## Organisation
 
@@ -37,9 +37,9 @@ notifications de Windows et les rétablit à la pause, à la fin ou à la fermet
 | `src/icon.rs`, `build.rs` | dessin de l'icône, et son intégration au `.exe` |
 | `src/settings.rs`, `src/sound.rs` | préférences, son de fin |
 
-Les préférences sont dans `%APPDATA%\rust-timer\settings.json`. La durée des
+Les préférences sont dans `%APPDATA%\another-timer\settings.json`. La durée des
 pauses (`short_break_minutes`, `long_break_minutes`) se change dans ce fichier,
-application fermée. La variable `RUST_TIMER_DIR` permet d'utiliser un autre dossier,
+application fermée. La variable `ANOTHER_TIMER_DIR` permet d'utiliser un autre dossier,
 pour un essai par exemple.
 
 ## Limites connues

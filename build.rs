@@ -10,6 +10,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let path = Path::new(&env::var("OUT_DIR")?).join("icon.ico");
     fs::write(&path, ico(&[16, 20, 24, 32, 48, 64, 256]))?;
     winresource::WindowsResource::new()
+        // Windows shows this name in the task manager and the taskbar settings.
+        .set("FileDescription", "anotherTimer")
+        .set("ProductName", "anotherTimer")
         .set_icon(path.to_str().ok_or("non-UTF-8 path")?)
         .compile()?;
     Ok(())

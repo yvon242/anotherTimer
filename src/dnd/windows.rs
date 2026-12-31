@@ -123,7 +123,7 @@ mod tests {
     #[ignore = "changes the notification mode of this computer"]
     fn real_round_trip() {
         const NORMAL: &str = "Microsoft.QuietHoursProfile.Unrestricted";
-        let file = std::env::temp_dir().join("rust-timer-real-round-trip");
+        let file = std::env::temp_dir().join("another-timer-real-round-trip");
         let probe = SystemBackend::new();
         let before = probe.current().unwrap();
         // Known starting point: the test would prove nothing from silent mode.
